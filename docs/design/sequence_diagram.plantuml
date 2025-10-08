@@ -1,0 +1,211 @@
+@startuml YouTube Downloader Sequence Diagram
+
+actor User
+participant "React Frontend" as Frontend
+participant "API Service" as API
+participant "FastAPI Backend" as Backend
+participant "VideoProcessor" as Processor
+participant "FileManager" as Files
+participant "yt-dlp" as YTDLP
+
+== Video Information Extraction ==
+
+User -> Frontend: Enter YouTube URL
+Frontend -> Frontend: validateUrl(url)
+note right
+    Input: {
+        "url": "https://youtube.com/watch?v=..."
+    }
+end note
+
+Frontend -> API: getVideoInfo(url)
+API -> Backend: POST /api/video-info
+note right
+    Request: {
+        "url": "https://youtube.com/watch?v=...",
+        "extract_flat": false
+    }
+end note
+
+Backend -> Processor: extract_info(url)
+Processor -> YTDLP: YoutubeDL.extract_info()
+YTDLP --> Processor: video_metadata
+Processor --> Backend: VideoInfo object
+note right
+    Response: {
+        "id": "video_id",
+        "title": "Video Title",
+        "thumbnail": "thumbnail_url",
+        "duration": 300,
+        "views": 1000000,
+        "uploader": "Channel Name",
+        "formats": [
+            {
+                "format_id": "22",
+                "ext": "mp4",
+                "quality": "720p",
+                "filesize": 52428800
+            }
+        ]
+    }
+end note
+
+Backend --> API: VideoInfo JSON
+API --> Frontend: VideoInfo object
+Frontend -> Frontend: displayVideoInfo(info)
+
+== Video Download Process ==
+
+User -> Frontend: Select format and quality
+Frontend -> Frontend: selectFormat("mp4")
+Frontend -> Frontend: selectQuality("720p")
+
+User -> Frontend: Click download button
+Frontend -> API: downloadVideo(options)
+note right
+    Input: {
+        "url": "https://youtube.com/watch?v=...",
+        "format": "mp4",
+        "quality": "720p",
+        "extract_audio": false
+    }
+end note
+
+API -> Backend: POST /api/download
+Backend -> Processor: download_video(url, options)
+Processor -> YTDLP: YoutubeDL.download()
+
+loop Download Progress
+    YTDLP -> Processor: progress_hook(progress_data)
+    Processor -> Backend: update_progress(progress)
+    Backend -> API: WebSocket progress update
+    API -> Frontend: updateProgress(percentage)
+    Frontend -> Frontend: displayProgress(percentage)
+end
+
+YTDLP --> Processor: downloaded_file_path
+Processor -> Files: save_file(file_data, filename)
+Files --> Processor: file_url
+Processor --> Backend: DownloadResult
+note right
+    Response: {
+        "success": true,
+        "filename": "video_title.mp4",
+        "filepath": "/tmp/downloads/video_title.mp4",
+        "filesize": 52428800,
+        "download_url": "https://api.domain.com/files/download/uuid",
+        "error_message": null
+    }
+end note
+
+Backend --> API: DownloadResult JSON
+API --> Frontend: DownloadResult object
+Frontend -> Frontend: addToHistory(downloadItem)
+Frontend -> User: Provide download link
+
+== Playlist Processing ==
+
+User -> Frontend: Enter playlist URL
+Frontend -> API: getPlaylistInfo(url)
+API -> Backend: POST /api/playlist-info
+Backend -> Processor: extract_playlist_info(url)
+Processor -> YTDLP: YoutubeDL.extract_info(playlist_url)
+YTDLP --> Processor: playlist_metadata
+
+loop For each video in playlist
+    Processor -> YTDLP: extract_info(video_url)
+    YTDLP --> Processor: video_info
+end
+
+Processor --> Backend: PlaylistInfo object
+note right
+    Response: {
+        "id": "playlist_id",
+        "title": "Playlist Title",
+        "uploader": "Channel Name",
+        "video_count": 10,
+        "videos": [
+            {
+                "id": "video1_id",
+                "title": "Video 1 Title",
+                "thumbnail": "thumbnail1_url",
+                "duration": 180
+            }
+        ]
+    }
+end note
+
+Backend --> API: PlaylistInfo JSON
+API --> Frontend: PlaylistInfo object
+Frontend -> Frontend: displayPlaylistVideos(playlist)
+
+User -> Frontend: Select videos to download
+Frontend -> Frontend: toggleVideoSelection(videoId)
+
+User -> Frontend: Start batch download
+Frontend -> API: downloadPlaylist(selectedVideos)
+
+loop For each selected video
+    API -> Backend: POST /api/download
+    Backend -> Processor: download_video(video_url, options)
+    Processor -> YTDLP: YoutubeDL.download()
+    YTDLP --> Processor: downloaded_file
+    Processor -> Files: save_file(file_data, filename)
+    Files --> Processor: file_url
+    Processor --> Backend: DownloadResult
+    Backend --> API: DownloadResult
+    API -> Frontend: updateBatchProgress(completed, total)
+end
+
+API --> Frontend: BatchDownloadResult
+Frontend -> Frontend: displayBatchResults(results)
+
+== Error Handling ==
+
+alt Invalid URL
+    Frontend -> API: getVideoInfo(invalid_url)
+    API -> Backend: POST /api/video-info
+    Backend -> Processor: extract_info(invalid_url)
+    Processor -> YTDLP: YoutubeDL.extract_info()
+    YTDLP --> Processor: YoutubeDLError
+    Processor --> Backend: ValidationError
+    Backend --> API: HTTP 400 Error
+    note right
+        Error Response: {
+            "error": "Invalid YouTube URL",
+            "code": "INVALID_URL",
+            "details": "URL format not recognized"
+        }
+    end note
+    API --> Frontend: ApiError
+    Frontend -> Frontend: showErrorToast(error.message)
+end
+
+alt Download Failure
+    Backend -> Processor: download_video(url, options)
+    Processor -> YTDLP: YoutubeDL.download()
+    YTDLP --> Processor: DownloadError
+    Processor --> Backend: ProcessingError
+    Backend --> API: HTTP 500 Error
+    note right
+        Error Response: {
+            "error": "Download failed",
+            "code": "DOWNLOAD_ERROR",
+            "details": "Video unavailable or restricted"
+        }
+    end note
+    API --> Frontend: ApiError
+    Frontend -> Frontend: showErrorMessage(error)
+end
+
+== File Cleanup ==
+
+Backend -> Files: cleanup_old_files()
+loop For each old file
+    Files -> Files: check_file_age(filepath)
+    alt File older than cleanup_interval
+        Files -> Files: delete_file(filepath)
+    end
+end
+
+@enduml

@@ -1,0 +1,238 @@
+@startuml YouTube Downloader Class Diagram
+
+package "Frontend Components" {
+    interface IVideoDownloader {
+        +processUrl(url: string): Promise<VideoInfo>
+        +downloadVideo(options: DownloadOptions): Promise<DownloadResult>
+        +getDownloadHistory(): DownloadHistoryItem[]
+    }
+
+    class App {
+        -theme: ThemeMode
+        -isLoading: boolean
+        +toggleTheme(): void
+        +render(): JSX.Element
+    }
+
+    class HeroSection {
+        -url: string
+        -isValidating: boolean
+        +handleUrlChange(url: string): void
+        +handleSubmit(): Promise<void>
+        +validateUrl(url: string): boolean
+        +render(): JSX.Element
+    }
+
+    class VideoPreviewCard {
+        -videoInfo: VideoInfo | null
+        -isLoading: boolean
+        +displayVideoInfo(info: VideoInfo): void
+        +showLoadingSkeleton(): void
+        +render(): JSX.Element
+    }
+
+    class DownloadOptions {
+        -selectedFormat: VideoFormat
+        -selectedQuality: VideoQuality
+        -downloadProgress: number
+        +selectFormat(format: VideoFormat): void
+        +selectQuality(quality: VideoQuality): void
+        +startDownload(): Promise<void>
+        +updateProgress(progress: number): void
+        +render(): JSX.Element
+    }
+
+    class PlaylistManager {
+        -playlist: PlaylistInfo | null
+        -selectedVideos: string[]
+        +loadPlaylist(url: string): Promise<void>
+        +toggleVideoSelection(videoId: string): void
+        +downloadSelected(): Promise<void>
+        +render(): JSX.Element
+    }
+
+    class DownloadHistory {
+        -history: DownloadHistoryItem[]
+        +addToHistory(item: DownloadHistoryItem): void
+        +removeFromHistory(id: string): void
+        +clearHistory(): void
+        +getHistory(): DownloadHistoryItem[]
+        +render(): JSX.Element
+    }
+
+    class ThemeProvider {
+        -currentTheme: ThemeMode
+        +setTheme(theme: ThemeMode): void
+        +getTheme(): ThemeMode
+        +toggleTheme(): void
+    }
+
+    class ApiService {
+        -baseUrl: string
+        -httpClient: AxiosInstance
+        +getVideoInfo(url: string): Promise<VideoInfo>
+        +downloadVideo(options: DownloadOptions): Promise<DownloadResult>
+        +getPlaylistInfo(url: string): Promise<PlaylistInfo>
+        +handleApiError(error: ApiError): void
+    }
+}
+
+package "Backend Services" {
+    class FastAPIApp {
+        -app: FastAPI
+        -cors_middleware: CORSMiddleware
+        +setup_routes(): void
+        +setup_middleware(): void
+        +run(): void
+    }
+
+    class VideoProcessor {
+        -ytdlp_instance: YoutubeDL
+        +extract_info(url: string): VideoInfo
+        +get_formats(url: string): VideoFormat[]
+        +download_video(url: string, options: DownloadOptions): DownloadResult
+        +validate_url(url: string): boolean
+    }
+
+    class FileManager {
+        -temp_directory: string
+        -cleanup_interval: int
+        +save_file(data: bytes, filename: string): string
+        +get_file(filepath: string): bytes
+        +delete_file(filepath: string): boolean
+        +cleanup_old_files(): void
+        +get_file_size(filepath: string): int
+    }
+
+    class PlaylistProcessor {
+        -max_videos: int
+        +extract_playlist_info(url: string): PlaylistInfo
+        +process_playlist_videos(playlist: PlaylistInfo): VideoInfo[]
+        +validate_playlist_url(url: string): boolean
+    }
+
+    class DownloadManager {
+        -active_downloads: Dict[string, DownloadTask]
+        -task_queue: Queue
+        +create_download_task(options: DownloadOptions): string
+        +get_download_status(task_id: string): DownloadStatus
+        +cancel_download(task_id: string): boolean
+        +cleanup_completed_tasks(): void
+    }
+
+    class ErrorHandler {
+        +handle_ytdlp_error(error: YoutubeDLError): ApiError
+        +handle_file_error(error: FileError): ApiError
+        +handle_validation_error(error: ValidationError): ApiError
+        +log_error(error: Exception): void
+    }
+}
+
+package "Data Models" {
+    class VideoInfo {
+        +id: string
+        +title: string
+        +thumbnail: string
+        +duration: int
+        +views: int
+        +uploader: string
+        +upload_date: string
+        +formats: VideoFormat[]
+    }
+
+    class VideoFormat {
+        +format_id: string
+        +ext: string
+        +quality: string
+        +filesize: int
+        +fps: int
+        +vcodec: string
+        +acodec: string
+    }
+
+    class DownloadOptions {
+        +url: string
+        +format: string
+        +quality: string
+        +output_path: string
+        +extract_audio: boolean
+    }
+
+    class DownloadResult {
+        +success: boolean
+        +filename: string
+        +filepath: string
+        +filesize: int
+        +download_url: string
+        +error_message: string
+    }
+
+    class PlaylistInfo {
+        +id: string
+        +title: string
+        +uploader: string
+        +video_count: int
+        +videos: VideoInfo[]
+    }
+
+    class DownloadHistoryItem {
+        +id: string
+        +url: string
+        +title: string
+        +format: string
+        +quality: string
+        +download_date: string
+        +filesize: int
+    }
+
+    enum ThemeMode {
+        LIGHT
+        DARK
+        SYSTEM
+    }
+
+    enum VideoQuality {
+        AUDIO_ONLY
+        P360
+        P720
+        P1080
+        P1440
+        P2160
+    }
+}
+
+' Relationships
+App --> HeroSection
+App --> VideoPreviewCard
+App --> DownloadOptions
+App --> PlaylistManager
+App --> DownloadHistory
+App --> ThemeProvider
+
+HeroSection --> ApiService
+VideoPreviewCard --> VideoInfo
+DownloadOptions --> ApiService
+PlaylistManager --> ApiService
+DownloadHistory --> DownloadHistoryItem
+
+ApiService --> VideoInfo
+ApiService --> DownloadResult
+ApiService --> PlaylistInfo
+
+FastAPIApp --> VideoProcessor
+FastAPIApp --> FileManager
+FastAPIApp --> PlaylistProcessor
+FastAPIApp --> DownloadManager
+FastAPIApp --> ErrorHandler
+
+VideoProcessor --> VideoInfo
+VideoProcessor --> VideoFormat
+VideoProcessor --> DownloadResult
+
+FileManager --> DownloadResult
+PlaylistProcessor --> PlaylistInfo
+DownloadManager --> DownloadOptions
+
+IVideoDownloader <|.. ApiService
+
+@enduml

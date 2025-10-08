@@ -1,0 +1,113 @@
+@startuml YouTube Downloader UI Navigation
+
+state "Home Page" as Home {
+    state "Hero Section" as Hero
+    state "Features Overview" as Features
+    state "Recent Downloads" as Recent
+    
+    [*] --> Hero
+    Hero --> Features : scroll down
+    Features --> Recent : scroll down
+}
+
+state "Video Processing" as Processing {
+    state "URL Input" as Input
+    state "Video Preview" as Preview
+    state "Download Options" as Options
+    state "Progress Tracking" as Progress
+    state "Download Complete" as Complete
+    
+    [*] --> Input
+    Input --> Preview : valid URL entered
+    Preview --> Options : video loaded
+    Options --> Progress : download started
+    Progress --> Complete : download finished
+}
+
+state "Playlist Mode" as Playlist {
+    state "Playlist Preview" as PlaylistPreview
+    state "Video Selection" as Selection
+    state "Batch Options" as BatchOptions
+    state "Batch Progress" as BatchProgress
+    state "Batch Complete" as BatchComplete
+    
+    [*] --> PlaylistPreview
+    PlaylistPreview --> Selection : playlist loaded
+    Selection --> BatchOptions : videos selected
+    BatchOptions --> BatchProgress : batch started
+    BatchProgress --> BatchComplete : all downloads finished
+}
+
+state "History & Settings" as Settings {
+    state "Download History" as History
+    state "Theme Settings" as Theme
+    state "Help & FAQ" as Help
+    
+    [*] --> History
+    History --> Theme : settings tab
+    Theme --> Help : help tab
+}
+
+state "Error States" as Errors {
+    state "Invalid URL" as InvalidURL
+    state "Network Error" as NetworkError
+    state "Download Failed" as DownloadFailed
+    state "Server Error" as ServerError
+    
+    [*] --> InvalidURL
+}
+
+' Main navigation flow
+Home --> Processing : paste URL
+Home --> Settings : click history/settings
+Home --> Help : click help button
+
+Processing --> Home : back to home
+Processing --> Playlist : playlist URL detected
+Processing --> Settings : view history
+Processing --> Errors : error occurred
+
+Playlist --> Home : back to home
+Playlist --> Processing : single video mode
+Playlist --> Settings : view history
+Playlist --> Errors : error occurred
+
+Settings --> Home : back to home
+Settings --> Processing : retry download
+Settings --> Playlist : retry playlist
+
+Errors --> Home : back to home
+Errors --> Processing : retry
+Errors --> Help : get help
+
+' Quick actions (always available)
+Home --> Theme : toggle theme
+Processing --> Theme : toggle theme
+Playlist --> Theme : toggle theme
+Settings --> Theme : toggle theme
+
+note right of Home
+    - Always accessible via logo/home button
+    - Shows recent downloads
+    - Quick URL input always visible
+end note
+
+note right of Processing
+    - Linear flow for single video
+    - Clear progress indication
+    - Easy back navigation
+end note
+
+note right of Playlist
+    - Batch selection interface
+    - Progress for multiple downloads
+    - Individual video management
+end note
+
+note right of Settings
+    - Persistent download history
+    - Theme and preferences
+    - Help and documentation
+end note
+
+@enduml

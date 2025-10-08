@@ -1,0 +1,63 @@
+@startuml YouTube Video Downloader Architecture
+!define RECTANGLE class
+
+package "Client Browser" {
+    [React Frontend] as frontend
+    [Local Storage] as storage
+    [Service Worker] as sw
+}
+
+package "Vercel CDN" {
+    [Static Assets] as assets
+    [Edge Functions] as edge
+}
+
+package "Backend Services - Render/Railway" {
+    [FastAPI Server] as api
+    [yt-dlp Processor] as ytdlp
+    [File Manager] as files
+    [Task Queue] as queue
+}
+
+package "External Services" {
+    [YouTube API] as youtube
+    [FFmpeg] as ffmpeg
+    [Temporary Storage] as temp
+}
+
+frontend --> assets : "Static Resources"
+frontend --> edge : "API Proxy"
+frontend --> storage : "Download History"
+frontend --> sw : "Caching"
+
+edge --> api : "HTTP/HTTPS"
+api --> ytdlp : "Video Processing"
+api --> files : "File Operations"
+api --> queue : "Background Tasks"
+
+ytdlp --> youtube : "Video Extraction"
+ytdlp --> ffmpeg : "Format Conversion"
+files --> temp : "Temporary Files"
+
+note right of frontend
+  - React 18 with TypeScript
+  - TailwindCSS + Framer Motion
+  - State: Zustand/Context API
+  - Routing: React Router
+end note
+
+note right of api
+  - FastAPI with async support
+  - Pydantic data validation
+  - CORS middleware
+  - Rate limiting
+end note
+
+note right of ytdlp
+  - yt-dlp library integration
+  - Multiple format support
+  - Progress tracking
+  - Error handling
+end note
+
+@enduml

@@ -1,0 +1,17 @@
+# YouTube Video Downloader Backend Requirements
+
+# Core Framework
+Flask==3.0.0
+Flask-CORS==4.0.0
+
+# Video Processing
+yt-dlp==2023.12.30
+
+# Utilities
+Werkzeug==3.0.1
+
+# Production Server (optional)
+gunicorn==21.2.0
+
+# Development Dependencies (optional)
+python-dotenv==1.0.0
